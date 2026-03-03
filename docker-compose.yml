@@ -1,0 +1,69 @@
+version: '3.9'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: visualscript-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./projects:/app/projects
+      - ./models:/app/models
+    environment:
+      - DATABASE_URL=sqlite:///./projects/visualscript.db
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - BLENDER_MCP_HOST=blender-mcp
+      - BLENDER_MCP_PORT=5000
+      - MESHY_API_KEY=${MESHY_API_KEY}
+      - DEBUG=True
+      - LOG_LEVEL=DEBUG
+    depends_on:
+      - ollama
+    networks:
+      - visualscript-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: visualscript-frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    environment:
+      - VITE_API_URL=http://localhost:8000
+      - VITE_WS_URL=ws://localhost:8000/ws
+    networks:
+      - visualscript-network
+    depends_on:
+      - backend
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: visualscript-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+    networks:
+      - visualscript-network
+
+networks:
+  visualscript-network:
+    driver: bridge
+
+volumes:
+  ollama_data:
+    driver: local
